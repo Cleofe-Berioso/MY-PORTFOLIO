@@ -1,106 +1,106 @@
-import { useState, useEffect } from 'react';
-import { Header, Footer, NotFound } from './components';
-import {
-  HomePage,
-  AboutPage,
-  ProjectsPage,
-  ProjectDetailPage,
-  SkillsPage,
-  EducationPage,
-  ContactPage,
-} from './pages';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Header } from './components/Header';
+import { Footer } from './components/Footer';
+import { HomePage } from './pages/HomePage';
+import { ProjectPage } from './pages/ProjectPage';
+import { NotFound } from './pages/NotFound';
+import { PROJECTS } from './data';
+import { resolve, scrollToSection, toUrl, type Location } from './router';
 
-function normalizePath(path: string): string {
-  const normalized = path.replace(/\/+$/, '');
-  return normalized || '/';
+function currentLocation(): Location {
+  return resolve(window.location.pathname + window.location.hash);
 }
 
 export function App() {
-  const [currentPath, setCurrentPath] = useState<string>(() =>
-    normalizePath(window.location.pathname)
+  const [location, setLocation] = useState<Location>(currentLocation);
+  const pendingScroll = useRef<{ hash: string; smooth: boolean } | null>(
+    location.hash ? { hash: location.hash, smooth: false } : null
   );
 
+  // Rewrite legacy URLs like /about to /#about on first load.
   useEffect(() => {
-    const handlePopState = () => {
-      setCurrentPath(normalizePath(window.location.pathname));
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    const url = toUrl(currentLocation());
+    if (url !== window.location.pathname + window.location.hash) {
+      window.history.replaceState({}, '', url);
+    }
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [currentPath]);
+    const onPop = () => {
+      const next = currentLocation();
+      pendingScroll.current = { hash: next.hash, smooth: false };
+      setLocation(next);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
-  const navigate = (nextPath: string) => {
-    const normalized = normalizePath(nextPath);
-    if (normalized === currentPath) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
+  // After each render that changed the location, put the right thing in view.
+  useLayoutEffect(() => {
+    const pending = pendingScroll.current;
+    if (!pending) return;
+    pendingScroll.current = null;
+    if (!pending.hash || !scrollToSection(pending.hash, pending.smooth)) {
+      window.scrollTo?.({ top: 0, behavior: 'auto' });
     }
-    window.history.pushState({}, '', normalized);
-    setCurrentPath(normalized);
-  };
+  }, [location]);
 
-  let pageContent: React.ReactNode;
-  switch (currentPath) {
-    case '/':
-      pageContent = <HomePage navigate={navigate} />;
-      break;
-    case '/about':
-      pageContent = <AboutPage navigate={navigate} />;
-      break;
-    case '/projects':
-      pageContent = <ProjectsPage navigate={navigate} />;
-      break;
-    case '/projects/online-business-permit':
-      pageContent = (
-        <ProjectDetailPage navigate={navigate} projectKey="permit" />
-      );
-      break;
-    case '/projects/rescue-link':
-      pageContent = (
-        <ProjectDetailPage navigate={navigate} projectKey="rescue" />
-      );
-      break;
-    case '/skills':
-      pageContent = <SkillsPage />;
-      break;
-    case '/education':
-      pageContent = <EducationPage />;
-      break;
-    case '/contact':
-      pageContent = <ContactPage />;
-      break;
-    default:
-      pageContent = <NotFound navigate={navigate} />;
+  const navigate = useCallback(
+    (to: string) => {
+      const next = resolve(to);
+      const samePage = next.path === location.path;
+      const url = toUrl(next);
+
+      if (url !== window.location.pathname + window.location.hash) {
+        window.history.pushState({}, '', url);
+      }
+
+      if (samePage) {
+        if (!next.hash || !scrollToSection(next.hash, true)) {
+          window.scrollTo?.({ top: 0, behavior: 'smooth' });
+        }
+        setLocation(next);
+        return;
+      }
+
+      pendingScroll.current = { hash: next.hash, smooth: false };
+      setLocation(next);
+    },
+    [location.path]
+  );
+
+  let page: React.ReactNode;
+  let activeSection: string | null = null;
+
+  if (location.path === '/') {
+    page = <HomePage navigate={navigate} />;
+  } else if (location.path.startsWith('/projects/')) {
+    const slug = location.path.slice('/projects/'.length);
+    const project = PROJECTS.find((p) => p.slug === slug);
+    page = project ? (
+      <ProjectPage navigate={navigate} project={project} />
+    ) : (
+      <NotFound navigate={navigate} />
+    );
+    activeSection = project ? 'work' : null;
+  } else {
+    page = <NotFound navigate={navigate} />;
   }
 
   return (
-    <div className="site-shell">
-      <div className="video-bg-wrap" aria-hidden="true">
-        <video
-          className="video-bg"
-          autoPlay
-          loop
-          muted
-          playsInline
-        >
-          <source src="/star-bg.mp4" type="video/mp4" />
-          <source src="/Star%20scene%20-%20Free%20M.G%20Stock%20Footage.mp4" type="video/mp4" />
-        </video>
-        <div className="video-bg-overlay" />
-      </div>
-      <a className="skip-link" href="#main-content">
-        Skip to main content
+    <div className="site">
+      <a className="skip-link" href="#main">
+        Skip to content
       </a>
-      <div key={currentPath + '-beam'} className="page-route-glow" aria-hidden="true" />
-      <Header activePath={currentPath} navigate={navigate} />
-      <main id="main-content" key={currentPath} className="page-transition">
-        {pageContent}
+      <Header
+        isHome={location.path === '/'}
+        navigate={navigate}
+        forcedSection={activeSection}
+      />
+      <main id="main" key={location.path}>
+        {page}
       </main>
-      <Footer navigate={navigate} />
+      <Footer />
     </div>
   );
 }

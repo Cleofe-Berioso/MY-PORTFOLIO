@@ -1,46 +1,41 @@
 export interface Project {
-  key: 'permit' | 'rescue';
+  slug: string;
   title: string;
-  category: string;
-  description: string;
+  kind: string;
+  summary: string;
   href: string;
-  route: string;
   technology: string[];
-  accent: string;
   purpose: string;
-  role: string;
-  process: string;
-  lessons: string;
+  /** Optional case-study sections. Leave out until the details are confirmed. */
+  role?: string;
+  process?: string;
+  lessons?: string;
 }
 
 export type IconName =
-  | 'arrow'
-  | 'code'
-  | 'database'
+  | 'arrow-left'
+  | 'arrow-up'
+  | 'check'
+  | 'copy'
   | 'external'
+  | 'github'
   | 'mail'
   | 'menu'
-  | 'network'
-  | 'security'
-  | 'university'
-  | 'web'
   | 'x';
 
 export interface NavItem {
   label: string;
-  path: string;
+  /** Section id on the home page. */
+  section: string;
 }
 
-export interface SkillCategory {
+export interface SkillGroup {
   title: string;
-  icon: IconName;
   body: string;
   items: string[];
 }
 
-export interface InterestItem {
-  icon: IconName;
-  number: string;
+export interface Interest {
   title: string;
   body: string;
 }

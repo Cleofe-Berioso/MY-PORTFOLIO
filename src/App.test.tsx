@@ -1,237 +1,149 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import App from './App';
+import { buildMailto } from './utils';
 
-describe('Cleofe T. Berioso Portfolio', () => {
+function visit(url: string) {
+  window.history.pushState({}, '', url);
+  return render(<App />);
+}
+
+describe('Portfolio', () => {
   beforeEach(() => {
-    window.history.pushState({}, '', '/');
+    Element.prototype.scrollIntoView = vi.fn();
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   });
 
-  it('renders home page with correct hero and introductions', () => {
-    render(<App />);
-
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      "Hi, I'm Cleofe T. Berioso."
-    );
-    expect(
-      screen.getByText(/BSIS student at Carlos Hilado Memorial State University/i)
-    ).toBeInTheDocument();
-    expect(screen.getByText('Explore My Projects')).toBeInTheDocument();
-    expect(screen.getByText('Get in Touch')).toBeInTheDocument();
+  it('shows every section on the home page', () => {
+    visit('/');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cleofe T. Berioso');
+    for (const name of ['Selected work', 'About', 'Skills', "Let's talk"]) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('img', { name: /Portrait of Cleofe/ })).toBeInTheDocument();
   });
 
-  it('navigates to About page and displays education & interest details', async () => {
-    render(<App />);
-
-    const aboutLinks = screen.getAllByRole('link', { name: /About Me/i });
-    fireEvent.click(aboutLinks[0]);
-
-    expect(
-      await screen.findByRole('heading', { name: /The person behind the projects\./i })
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByText(/Carlos Hilado Memorial State University/i).length
-    ).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Software Development')).toBeInTheDocument();
-    expect(screen.getByText('Cybersecurity')).toBeInTheDocument();
-    expect(screen.getByText('Software Engineering')).toBeInTheDocument();
-  });
-
-  it('navigates to Projects page and shows both confirmed projects', async () => {
-    render(<App />);
-
-    const projectsLinks = screen.getAllByRole('link', { name: /^Projects$/i });
-    fireEvent.click(projectsLinks[0]);
-
-    expect(
-      await screen.findByRole('heading', { name: /Projects built through learning\./i })
-    ).toBeInTheDocument();
-    expect(screen.getAllByText('Online Business Permit')[0]).toBeInTheDocument();
-    expect(screen.getAllByText('Rescue Link')[0]).toBeInTheDocument();
-  });
-
-  it('navigates to Online Business Permit case study and verifies details', async () => {
-    window.history.pushState({}, '', '/projects/online-business-permit');
-    render(<App />);
-
-    expect(
-      await screen.findByRole('heading', { name: 'Online Business Permit' })
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Project purpose/i)).toBeInTheDocument();
-    expect(screen.getByText(/My role and contribution/i)).toBeInTheDocument();
-    expect(screen.getByText(/Technologies used/i)).toBeInTheDocument();
-
-    const liveBtn = screen.getByRole('link', { name: /Visit Live Project/i });
-    expect(liveBtn).toHaveAttribute('href', 'https://bpos.site/');
-    expect(liveBtn).toHaveAttribute('target', '_blank');
-    expect(liveBtn).toHaveAttribute('rel', 'noopener noreferrer');
-  });
-
-  it('navigates to Rescue Link case study and verifies details', async () => {
-    window.history.pushState({}, '', '/projects/rescue-link');
-    render(<App />);
-
-    expect(
-      await screen.findByRole('heading', { name: 'Rescue Link' })
-    ).toBeInTheDocument();
-
-    const liveBtn = screen.getByRole('link', { name: /Visit Live Project/i });
-    expect(liveBtn).toHaveAttribute(
+  it('lists both projects with case study and live links', () => {
+    visit('/');
+    const work = document.getElementById('work')!;
+    expect(within(work).getByRole('link', { name: 'Online Business Permit' })).toHaveAttribute(
       'href',
-      'https://rescuelink-frontend.vercel.app'
+      '/projects/online-business-permit'
     );
-    expect(liveBtn).toHaveAttribute('target', '_blank');
-    expect(liveBtn).toHaveAttribute('rel', 'noopener noreferrer');
+    const live = within(work).getByRole('link', { name: /bpos\.site/ });
+    expect(live).toHaveAttribute('href', 'https://bpos.site/');
+    expect(live).toHaveAttribute('target', '_blank');
+    expect(live).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(work).getByRole('link', { name: /rescuelink-frontend\.vercel\.app/ })).toBeInTheDocument();
   });
 
-  it('navigates to Skills page and renders all 4 categories', async () => {
-    window.history.pushState({}, '', '/skills');
-    render(<App />);
-
-    expect(
-      await screen.findByRole('heading', { name: /Skills I'm developing\./i })
-    ).toBeInTheDocument();
-    expect(screen.getByText('Frontend Development')).toBeInTheDocument();
-    expect(
-      screen.getByText('Frameworks and Web Development')
-    ).toBeInTheDocument();
-    expect(screen.getByText('Programming and Databases')).toBeInTheDocument();
-    expect(screen.getByText('Networking')).toBeInTheDocument();
+  it('keeps About, education and skills details', () => {
+    visit('/');
+    expect(screen.getAllByText(/Carlos Hilado Memorial State University/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Bachelor of Science in Information Systems/)).toBeInTheDocument();
+    for (const t of ['Software development', 'Cybersecurity', 'Software engineering']) {
+      expect(screen.getByRole('heading', { name: t })).toBeInTheDocument();
+    }
+    for (const t of ['Frontend', 'Frameworks and web', 'Programming and data', 'Networking']) {
+      expect(screen.getByText(t)).toBeInTheDocument();
+    }
   });
 
-  it('navigates to Education page and renders Carlos Hilado Memorial State University', async () => {
-    window.history.pushState({}, '', '/education');
-    render(<App />);
+  it('nav links scroll to sections and update the URL', () => {
+    visit('/');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    fireEvent.click(within(nav).getByRole('link', { name: 'Skills' }));
+    expect(window.location.hash).toBe('#skills');
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
 
-    expect(
-      await screen.findByRole('heading', {
-        name: 'Carlos Hilado Memorial State University',
+  it.each([
+    ['/about', 'about'],
+    ['/education', 'about'],
+    ['/projects', 'work'],
+    ['/skills', 'skills'],
+    ['/contact', 'contact'],
+  ])('redirects old page %s to the home section', (path, section) => {
+    visit(path);
+    expect(window.location.pathname).toBe('/');
+    expect(window.location.hash).toBe(`#${section}`);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cleofe T. Berioso');
+  });
+
+  it('renders a case study with only confirmed sections', () => {
+    visit('/projects/online-business-permit');
+    expect(screen.getByRole('heading', { level: 1, name: 'Online Business Permit' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "What it's for" })).toBeInTheDocument();
+    expect(screen.queryByText(/not yet confirmed/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'My role' })).not.toBeInTheDocument();
+    expect(screen.getByText('Next.js')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Visit Online Business Permit/ })).toHaveAttribute(
+      'href',
+      'https://bpos.site/'
+    );
+    expect(document.title).toMatch(/^Online Business Permit/);
+  });
+
+  it('moves between case studies and back to the work list', () => {
+    visit('/projects/online-business-permit');
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'More projects' })).getByRole('link', {
+        name: 'Rescue Link',
       })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Bachelor of Science in Information Systems/i)
-    ).toBeInTheDocument();
-  });
-
-  it('renders Contact page with working email link and handles form validation', async () => {
-    window.history.pushState({}, '', '/contact');
-    render(<App />);
-
-    expect(
-      await screen.findByRole('heading', { name: /The best way to reach me\./i })
-    ).toBeInTheDocument();
-
-    const emailCards = screen.getAllByRole('link', {
-      name: /berioso\.chmsu@gmail\.com/i,
-    });
-    expect(emailCards[0]).toHaveAttribute('href', 'mailto:berioso.chmsu@gmail.com');
-
-    // Submit empty form -> should display validation errors
-    const submitBtn = screen.getByRole('button', { name: /Send Message/i });
-    fireEvent.click(submitBtn);
-
-    expect(
-      await screen.findByText('Please enter your full name.')
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Please enter your email address.')
-    ).toBeInTheDocument();
-    expect(screen.getByText('Please enter a subject.')).toBeInTheDocument();
-    expect(screen.getByText('Please enter your message.')).toBeInTheDocument();
-
-    // Fill invalid email
-    const nameInput = screen.getByLabelText(/Full Name/i);
-    const emailInput = screen.getByLabelText(/Email Address/i);
-    const subjectInput = screen.getByLabelText(/Subject/i);
-    const messageInput = screen.getByLabelText(/Message/i);
-
-    fireEvent.change(nameInput, { target: { value: 'Test Recruiter' } });
-    fireEvent.change(emailInput, { target: { value: 'invalid-email' } });
-    fireEvent.change(subjectInput, { target: { value: 'Internship Opportunity' } });
-    fireEvent.change(messageInput, { target: { value: 'Hello Cleofe, loved your work.' } });
-
-    fireEvent.click(submitBtn);
-    expect(
-      await screen.findByText('Please enter a valid email address.')
-    ).toBeInTheDocument();
-
-    // Fill valid email
-    fireEvent.change(emailInput, { target: { value: 'recruiter@tech.org' } });
-    fireEvent.click(submitBtn);
-
-    // Should enter loading/checking state and show demo notice
-    await waitFor(
-      () => {
-        expect(screen.getByText(/Demo form/i)).toBeInTheDocument();
-        expect(
-          screen.getByText(/delivery is not configured yet/i)
-        ).toBeInTheDocument();
-      },
-      { timeout: 2000 }
     );
+    expect(screen.getByRole('heading', { level: 1, name: 'Rescue Link' })).toBeInTheDocument();
+    expect(screen.queryByText('Built with')).not.toBeInTheDocument();
 
-    // Form values should remain preserved
-    expect(nameInput).toHaveValue('Test Recruiter');
-    expect(emailInput).toHaveValue('recruiter@tech.org');
-    expect(subjectInput).toHaveValue('Internship Opportunity');
-    expect(messageInput).toHaveValue('Hello Cleofe, loved your work.');
+    fireEvent.click(screen.getByRole('link', { name: /All work/ }));
+    expect(window.location.pathname).toBe('/');
+    expect(window.location.hash).toBe('#work');
+    expect(screen.getByRole('heading', { level: 2, name: 'Selected work' })).toBeInTheDocument();
   });
 
-  it('toggles mobile menu open and closes when link is clicked', async () => {
-    render(<App />);
+  it('validates the contact form and builds an email draft', () => {
+    visit('/');
+    const form = document.querySelector('form')!;
+    fireEvent.click(within(form).getByRole('button', { name: /Open in email app/ }));
+    expect(screen.getByText('Enter your name.')).toBeInTheDocument();
+    expect(screen.getByText('Write a message.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Your name')).toHaveFocus();
 
-    const menuButton = screen.getByRole('button', {
-      name: /open navigation menu/i,
-    });
-    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      buildMailto({ name: 'Ana', subject: '', message: 'Hello there' })
+    ).toBe(
+      'mailto:berioso.chmsu@gmail.com?subject=Message%20from%20Ana&body=Hello%20there%0A%0A%E2%80%94%20Ana'
+    );
+  });
 
-    // Click menu button to open
-    fireEvent.click(menuButton);
-    expect(menuButton).toHaveAttribute('aria-expanded', 'true');
+  it('shows the email address as a mailto link', () => {
+    visit('/');
+    const links = screen.getAllByRole('link', { name: 'berioso.chmsu@gmail.com' });
+    expect(links[0]).toHaveAttribute('href', 'mailto:berioso.chmsu@gmail.com');
+  });
+
+  it('opens and closes the mobile menu', () => {
+    visit('/');
+    const button = screen.getByRole('button', { name: 'Open menu' });
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(document.body).toHaveClass('menu-open');
 
-    // Click on a mobile nav link (e.g. Contact)
-    const mobileMenu = document.getElementById('mobile-menu');
-    expect(mobileMenu).toHaveClass('open');
-
-    const contactMobileLink = mobileMenu?.querySelector('a[href="/contact"]');
-    expect(contactMobileLink).toBeInTheDocument();
-    fireEvent.click(contactMobileLink!);
-
-    // Should close menu and navigate to Contact
-    expect(menuButton).toHaveAttribute('aria-expanded', 'false');
+    const menu = screen.getByRole('navigation', { name: 'Mobile' });
+    fireEvent.click(within(menu).getByRole('link', { name: 'Contact' }));
+    expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(document.body).not.toHaveClass('menu-open');
-    expect(
-      await screen.findByRole('heading', { name: /The best way to reach me\./i })
-    ).toBeInTheDocument();
+    expect(window.location.hash).toBe('#contact');
   });
 
-  it('navigates back to Projects from a case study page', async () => {
-    window.history.pushState({}, '', '/projects/rescue-link');
-    render(<App />);
-
-    const backButton = screen.getByRole('link', { name: /Back to Projects/i });
-    fireEvent.click(backButton);
-
-    expect(
-      await screen.findByRole('heading', { name: /Projects built through learning\./i })
-    ).toBeInTheDocument();
+  it('shows a 404 for unknown pages with a way home', () => {
+    visit('/nope');
+    expect(screen.getByRole('heading', { name: "This page doesn't exist." })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Go to the homepage' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Cleofe T. Berioso');
   });
 
-  it('renders 404 page for unknown routes and allows returning home', async () => {
-    window.history.pushState({}, '', '/random-unknown-route');
-    render(<App />);
-
-    expect(
-      await screen.findByRole('heading', { name: "This page isn't available." })
-    ).toBeInTheDocument();
-
-    const returnBtn = screen.getByRole('link', { name: 'Return Home' });
-    fireEvent.click(returnBtn);
-
-    expect(
-      await screen.findByRole('heading', { name: "Hi, I'm Cleofe T. Berioso." })
-    ).toBeInTheDocument();
+  it('shows a 404 for unknown project slugs', () => {
+    visit('/projects/does-not-exist');
+    expect(screen.getByRole('heading', { name: "This page doesn't exist." })).toBeInTheDocument();
   });
 });
-
